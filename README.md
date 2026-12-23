@@ -1,5 +1,7 @@
 # Pass
 
+**Tiếng Việt** | [English](README.en.md)
+
 Kho mật khẩu cá nhân chạy trên trình duyệt, cài được lên màn hình chính điện thoại và dùng được khi mất mạng. Mật khẩu được mã hóa và chỉ nằm trên máy của bạn.
 
 ## Chạy thử trên máy tính
