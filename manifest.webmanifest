@@ -1,13 +1,13 @@
 {
-  "name": "Pass – Kho mật khẩu",
+  "name": "Pass",
   "short_name": "Pass",
-  "lang": "vi",
+  "lang": "en",
   "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#e9eef0",
-  "theme_color": "#0b5563",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "icons": [
     {
       "src": "icons/icon-192.png",

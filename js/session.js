@@ -1,4 +1,5 @@
 // Phiên đang mở khóa: giữ khóa trong bộ nhớ và ghi kho lần lượt từng thay đổi.
+import { t } from './i18n.js';
 import { newKdf, deriveKey, deriveRaw, importKey, seal, openWithKey, openWithPassword } from './crypto.js';
 import { emptyVault, normalizeVault, mergeVaults } from './model.js';
 import * as store from './store.js';
@@ -14,10 +15,12 @@ export class Session {
     this.#key = key; this.#kdf = kdf; this.vault = vault; this.envelope = envelope; this.#rev = rev;
   }
 
+  get rev() { return this.#rev; }
+
   static async #first(key, kdf, vault) {
     const envelope = await seal(key, kdf, vault);
     const res = await store.save(envelope, null);
-    if (!res.rev) throw new Error('Máy này đã có kho mật khẩu. Hãy tải lại app.');
+    if (!res.rev) throw new Error(t('This device already has a vault. Reload the app.'));
     return new Session(key, kdf, vault, envelope, res.rev);
   }
 
@@ -28,14 +31,14 @@ export class Session {
 
   static async unlock(password) {
     const saved = await store.load();
-    if (!saved) throw new VaultGoneError('Không còn dữ liệu trên máy này. Hãy tải lại app.');
+    if (!saved) throw new VaultGoneError(t('There is no data left on this device. Reload the app.'));
     const { key, kdf, vault } = await openWithPassword(password, saved.envelope);
     return new Session(key, kdf, normalizeVault(vault), saved.envelope, saved.rev);
   }
 
   static async unlockQuick(quick) {
     const saved = await store.load();
-    if (!saved) throw new VaultGoneError('Không còn dữ liệu trên máy này. Hãy tải lại app.');
+    if (!saved) throw new VaultGoneError(t('There is no data left on this device. Reload the app.'));
     const { kdf } = saved.envelope;
     const raw = await biometric.unlockRaw(quick, kdf);
     const key = await importKey(raw);
@@ -72,12 +75,12 @@ export class Session {
           return value;
         }
         // Tab khác vừa ghi: gộp hai bên rồi ghi lại.
-        if (!res.conflict) throw new VaultGoneError('Kho trên máy này đã bị xóa ở tab khác.');
+        if (!res.conflict) throw new VaultGoneError(t('The vault was erased in another tab.'));
         let theirs;
         try {
           theirs = normalizeVault(await openWithKey(this.#key, res.conflict.envelope));
         } catch {
-          throw new VaultGoneError('Kho đã được thay đổi ở tab khác. Hãy mở khóa lại, thay đổi vừa rồi chưa được lưu.');
+          throw new VaultGoneError(t('The vault was changed in another tab. Unlock it again. Your last change was not saved.'));
         }
         next = mergeVaults(next, theirs);
         this.#rev = res.conflict.rev;
@@ -92,6 +95,26 @@ export class Session {
     const kdf = newKdf();
     await this.update((v) => { v.backup.changes++; }, { key: await deriveKey(next, kdf), kdf });
     await biometric.disable();
+  }
+
+  // Gộp các bản của máy khác (cùng khóa với kho này). Trả về số mục đã thay đổi trên máy này.
+  async mergeFrom(envelopes) {
+    const theirs = [];
+    for (const env of envelopes) {
+      try { theirs.push(normalizeVault(await openWithKey(this.#key, env))); } catch {
+        throw new Error(t('A copy from another device could not be read. Sync again on that device.'));
+      }
+    }
+    const merge = (v) => theirs.reduce(mergeVaults, v);
+    const content = (v) => JSON.stringify([v.items, v.deleted]);
+    if (content(merge(this.vault)) === content(this.vault)) return 0;
+    return this.update((v) => {
+      const before = new Map(v.items.map((i) => [i.id, JSON.stringify(i)]));
+      Object.assign(v, merge(v));
+      const changed = v.items.filter((i) => before.get(i.id) !== JSON.stringify(i)).length;
+      const kept = new Set(v.items.map((i) => i.id));
+      return changed + [...before.keys()].filter((id) => !kept.has(id)).length;
+    });
   }
 
   async importBackup(password, envelope) {

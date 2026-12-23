@@ -7,7 +7,6 @@ import * as M from '../js/model.js';
 
 (0, eval)(readFileSync(new URL('../js/vendor/argon2.umd.min.js', import.meta.url), 'utf8'));
 
-const DAY = 86400000;
 const fields = (o = {}) => ({ name: 'App công ty', username: 'luc', password: 'cu-1', notes: '', rotationDays: 90, policy: G.DEFAULT_POLICY, changedAt: 0, ...o });
 async function sealed(pw, vault) { const kdf = C.newKdf(); return C.seal(await C.deriveKey(pw, kdf), kdf, vault); }
 
@@ -72,17 +71,23 @@ test('đổi mật khẩu: giữ mật khẩu chờ, chuyển cũ vào lịch s�
   assert.equal(M.findItem(v, id).history[0].password, 'moi-3');
 });
 
-test('nhắc hạn, sắp xếp và tìm không dấu', () => {
-  const now = new Date(2026, 5, 15, 12).getTime();
+test('sắp xếp theo tên, mục đang đổi dở lên đầu, tìm không dấu', () => {
   const v = M.emptyVault();
-  M.saveItem(v, null, fields({ name: 'An', changedAt: now }), now);
-  M.saveItem(v, null, fields({ name: 'Bưu điện', changedAt: now - 80 * DAY }), now);
-  M.saveItem(v, null, fields({ name: 'Cũ', changedAt: now - 90 * DAY }), now);
-  M.saveItem(v, null, fields({ name: 'Đang', rotationDays: 0 }), now);
-  assert.deepEqual(M.listItems(v, '', now).map((i) => i.name), ['Cũ', 'Bưu điện', 'An', 'Đang']);
-  assert.deepEqual(M.listItems(v, 'buu dien', now).map((i) => i.name), ['Bưu điện']);
-  assert.equal(M.listItems(v, 'dang', now).length, 1);
-  assert.equal(M.dueInfo(v.items[1], now).days, 10);
+  for (const name of ['Đang', 'Bưu điện', 'An']) M.saveItem(v, null, fields({ name }));
+  M.startRotation(v, v.items[0].id, 'moi', G.DEFAULT_POLICY);
+  assert.deepEqual(M.listItems(v).map((i) => i.name), ['Đang', 'An', 'Bưu điện']);
+  assert.deepEqual(M.listItems(v, 'buu dien').map((i) => i.name), ['Bưu điện']);
+  assert.equal(M.listItems(v, 'dang').length, 1);
+});
+
+test('gom tài khoản cùng app; tìm ưu tiên tên app; nhận ra tài khoản đã lưu', () => {
+  const v = M.emptyVault();
+  for (const [name, username] of [['Facebook', 'b@x.vn'], ['Gmail', 'facebook@x.vn'], ['facebook ', 'a@x.vn'], ['Zalo', '09']]) M.saveItem(v, null, fields({ name, username }));
+  assert.deepEqual(M.groupItems(M.listItems(v)).map((g) => g.length), [2, 1, 1]);
+  assert.deepEqual(M.listItems(v, 'face').map((i) => i.username).at(-1), 'facebook@x.vn');
+  assert.equal(M.listItems(v, 'facebook a@').length, 1);
+  assert.equal(M.sameAccount(v, undefined, 'FACEBOOK', 'A@x.vn'), true);
+  assert.equal(M.sameAccount(v, v.items[2].id, 'Facebook', 'a@x.vn'), false);
 });
 
 test('cảnh báo trùng', () => {
@@ -90,8 +95,8 @@ test('cảnh báo trùng', () => {
   const a = M.saveItem(v, null, fields({ password: 'x' }));
   M.saveItem(v, null, fields({ name: 'Khác', password: 'y' }));
   M.saveItem(v, a, fields({ password: 'z' }));
-  assert.match(M.reuseWarnings(v, a, 'x')[0], /Đã từng/);
-  assert.match(M.reuseWarnings(v, a, 'z')[0], /đang dùng/);
+  assert.match(M.reuseWarnings(v, a, 'x')[0], /Used before/);
+  assert.match(M.reuseWarnings(v, a, 'z')[0], /current password/);
   assert.match(M.reuseWarnings(v, a, 'y')[0], /Khác/);
   assert.deepEqual(M.reuseWarnings(v, a, 'w'), []);
 });

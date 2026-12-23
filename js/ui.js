@@ -1,4 +1,5 @@
 // Các mảnh giao diện dùng chung. Luôn chèn dữ liệu bằng text node, không dùng innerHTML.
+import { t } from './i18n.js';
 import { MIN_LENGTH, MAX_LENGTH } from './generator.js';
 
 export function h(tag, props, ...children) {
@@ -51,32 +52,33 @@ export function passwordInput(props) {
 
 export function showToggle(...inputs) {
   const box = h('input', { type: 'checkbox', onchange: () => inputs.forEach((i) => { i.type = box.checked ? 'text' : 'password'; }) });
-  return h('label', { class: 'check' }, box, 'Hiện mật khẩu');
+  return h('label', { class: 'check' }, box, t('Show password'));
 }
 
-// Tô màu số và ký tự đặc biệt để dễ gõ tay.
+// Số in đậm, ký tự đặc biệt màu xám để dễ gõ tay.
 export function secret(text) {
   return h('div', { class: 'secret' }, [...text].map((c) =>
     /[0-9]/.test(c) ? h('span', { class: 'd' }, c) : /[!-/:-@[-`{-~]/.test(c) ? h('span', { class: 's' }, c) : c));
 }
 
-export function hiddenSecret(text, label) {
-  const box = h('div', {}, h('div', { class: 'secret', 'aria-label': 'Mật khẩu đang ẩn' }, '••••••••••'));
+export function hiddenSecret(text, what) {
+  const mask = () => h('div', { class: 'secret' }, '••••••••••');
+  const box = h('div', {}, mask());
   let shown = false;
-  const toggle = h('button', { type: 'button', 'aria-label': 'Hiện ' + label, onclick: () => {
-    shown = !shown;
-    box.replaceChildren(shown ? secret(text) : h('div', { class: 'secret' }, '••••••••••'));
-    toggle.textContent = shown ? 'Ẩn' : 'Hiện';
-    toggle.setAttribute('aria-label', (shown ? 'Ẩn ' : 'Hiện ') + label);
-  } }, 'Hiện');
+  const toggle = h('button', { type: 'button', class: 'plain', onclick: () => { shown = !shown; box.replaceChildren(shown ? secret(text) : mask()); label(); } });
+  const label = () => {
+    toggle.textContent = shown ? t('Hide') : t('Show');
+    toggle.setAttribute('aria-label', shown ? t('Hide {what}', { what }) : t('Show {what}', { what }));
+  };
+  label();
   return { box, toggle };
 }
 
-export async function copy(text, message = 'Đã sao chép') {
+export async function copy(text, message = t('Copied')) {
   try {
     await navigator.clipboard.writeText(text);
   } catch {
-    throw new Error('Không sao chép được. Hãy bấm Hiện rồi chép tay.');
+    throw new Error(t('Could not copy. Tap Show and copy it by hand.'));
   }
   toast(message);
 }
@@ -86,7 +88,7 @@ export function ask(title, body, okLabel) {
     const dlg = h('dialog', { onclose: () => { dlg.remove(); resolve(dlg.returnValue === 'ok'); } },
       h('form', { method: 'dialog', class: 'stack', onsubmit: (e) => { e.preventDefault(); dlg.close(e.submitter?.value); } },
         h('h2', {}, title), h('p', {}, body),
-        h('div', { class: 'row' }, h('button', { value: 'no' }, 'Quay lại'), h('button', { value: 'ok', class: 'danger' }, okLabel))));
+        h('div', { class: 'row' }, h('button', { value: 'no' }, t('Back')), h('button', { value: 'ok', class: 'danger' }, okLabel))));
     document.body.append(dlg);
     dlg.showModal();
   });
@@ -97,14 +99,14 @@ export function policyEditor(policy, onchange) {
   const check = (k, label) => h('label', { class: 'check' },
     h('input', { type: 'checkbox', checked: policy[k], onchange: (e) => set(k, e.target.checked) }), label);
   return h('div', { class: 'stack' },
-    field('Độ dài', h('input', { type: 'number', inputMode: 'numeric', min: MIN_LENGTH, max: MAX_LENGTH, value: policy.length,
+    field(t('Length'), h('input', { type: 'number', inputMode: 'numeric', min: MIN_LENGTH, max: MAX_LENGTH, value: policy.length,
       onchange: (e) => {
         const n = Math.min(MAX_LENGTH, Math.max(MIN_LENGTH, Math.round(Number(e.target.value)) || 16));
         e.target.value = n;
         set('length', n);
       } })),
-    h('div', { class: 'checks' }, check('lower', 'Chữ thường'), check('upper', 'Chữ hoa'), check('digits', 'Chữ số'), check('symbols', 'Ký tự đặc biệt')),
-    check('avoidLookalike', 'Tránh ký tự dễ nhầm (0/O, 1/l)'),
-    field('Ký tự đặc biệt được phép', textInput({ value: policy.symbolSet, class: 'mono', autocapitalize: 'none', spellcheck: false,
+    h('div', { class: 'checks' }, check('lower', t('Lowercase')), check('upper', t('Uppercase')), check('digits', t('Digits')), check('symbols', t('Symbols'))),
+    check('avoidLookalike', t('Avoid lookalikes (0/O, 1/l)')),
+    field(t('Allowed symbols'), textInput({ value: policy.symbolSet, class: 'mono', autocapitalize: 'none', spellcheck: false,
       onchange: (e) => set('symbolSet', e.target.value) })));
 }

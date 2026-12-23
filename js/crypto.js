@@ -1,4 +1,5 @@
 // Mã hóa kho: Argon2id biến mật khẩu chính thành khóa, AES-256-GCM mã hóa dữ liệu.
+import { t } from './i18n.js';
 const FORMAT = 'pass-vault';
 const VERSION = 1;
 const DEFAULT_KDF = { name: 'argon2id', memoryKiB: 65536, iterations: 3, parallelism: 1 };
@@ -16,11 +17,11 @@ function toB64(bytes) {
 }
 
 function fromB64(text) {
-  if (typeof text !== 'string') throw new BadFileError('Thiếu dữ liệu');
+  if (typeof text !== 'string') throw new BadFileError(t('Data is missing'));
   try {
     return Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
   } catch {
-    throw new BadFileError('Dữ liệu không đọc được');
+    throw new BadFileError(t('The data cannot be read'));
   }
 }
 
@@ -32,12 +33,12 @@ const between = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
 
 // File nhập vào là dữ liệu lạ: chặn tham số quá yếu hoặc nặng đến mức treo máy.
 function checkEnvelope(env) {
-  if (!env || env.format !== FORMAT) throw new BadFileError('Đây không phải file sao lưu của Pass');
-  if (env.version !== VERSION) throw new BadFileError('File được tạo bởi phiên bản Pass khác, hãy cập nhật app');
+  if (!env || env.format !== FORMAT) throw new BadFileError(t('This is not a Pass backup file.'));
+  if (env.version !== VERSION) throw new BadFileError(t('This file was made by another version of Pass. Update the app.'));
   const k = env.kdf;
   if (!k || k.name !== 'argon2id' || !between(k.memoryKiB, 19456, 262144) || !between(k.iterations, 2, 10) ||
       !between(k.parallelism, 1, 4) || fromB64(k.salt).length !== 16 || fromB64(env.iv).length !== 12) {
-    throw new BadFileError('File sao lưu bị hỏng');
+    throw new BadFileError(t('The backup file is damaged'));
   }
   fromB64(env.data);
 }
@@ -88,7 +89,7 @@ export async function unwrapRaw(secret, wrapped, kdf) {
     return new Uint8Array(await crypto.subtle.decrypt(
       { name: 'AES-GCM', iv: wrapped.iv, additionalData: aad(kdf) }, await wrapperKey(secret), wrapped.data));
   } catch {
-    throw new WrongPasswordError('Không mở được bằng Face ID/vân tay. Hãy dùng mật khẩu chính.');
+    throw new WrongPasswordError(t('Could not unlock with Face ID / fingerprint. Use the master password.'));
   }
 }
 
@@ -106,7 +107,7 @@ export async function openWithKey(key, env) {
     plain = await crypto.subtle.decrypt(
       { name: 'AES-GCM', iv: fromB64(env.iv), additionalData: aad(env.kdf) }, key, fromB64(env.data));
   } catch {
-    throw new WrongPasswordError('Sai mật khẩu chính, hoặc dữ liệu đã bị hỏng');
+    throw new WrongPasswordError(t('Wrong master password, or the data is damaged'));
   }
   return JSON.parse(dec.decode(plain));
 }

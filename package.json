@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Kho mật khẩu cá nhân, mã hóa và lưu trên thiết bị",
+  "description": "Personal password vault, encrypted and stored on your device",
   "scripts": {
     "start": "python3 -m http.server 8080 --bind 127.0.0.1",
     "stamp": "node tools/stamp-sw.mjs",

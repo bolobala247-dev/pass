@@ -1,10 +1,10 @@
 // Quy tắc dữ liệu của kho. Không đụng tới màn hình hay ổ đĩa để dễ test.
+import { t } from './i18n.js';
 import { DEFAULT_POLICY, normalizePolicy } from './generator.js';
 
-const DAY = 86400000;
-export const SOON_DAYS = 14;
 export const LOCK_OPTIONS = [1, 5, 15, 30];
 
+// rotationDays và notes không còn ô nhập trên màn hình, vẫn giữ để không mất dữ liệu trong kho và file sao lưu cũ.
 export const emptyVault = () => ({
   version: 1, items: [], deleted: {}, settings: { autoLockMin: 5 }, draft: null, backup: { at: null, changes: 0 },
 });
@@ -13,10 +13,10 @@ const str = (v) => (typeof v === 'string' ? v : '');
 const num = (v, fallback) => (Number.isFinite(v) ? v : fallback);
 
 function normalizeItem(i) {
-  if (!i || typeof i.id !== 'string' || !i.id) throw new Error('Dữ liệu trong kho không hợp lệ');
+  if (!i || typeof i.id !== 'string' || !i.id) throw new Error(t('The vault data is not valid'));
   const createdAt = num(i.createdAt, 0);
   return {
-    id: i.id, name: str(i.name) || '(không tên)', username: str(i.username), password: str(i.password), notes: str(i.notes),
+    id: i.id, name: str(i.name) || t('(no name)'), username: str(i.username), password: str(i.password), notes: str(i.notes),
     rotationDays: Math.max(0, num(i.rotationDays, 0)), policy: normalizePolicy(i.policy),
     createdAt, changedAt: num(i.changedAt, createdAt), updatedAt: num(i.updatedAt, createdAt),
     pending: i.pending?.password ? { password: str(i.pending.password), createdAt: num(i.pending.createdAt, 0) } : null,
@@ -26,7 +26,7 @@ function normalizeItem(i) {
 }
 
 export function normalizeVault(v) {
-  if (!v || v.version !== 1 || !Array.isArray(v.items)) throw new Error('Dữ liệu trong kho không hợp lệ');
+  if (!v || v.version !== 1 || !Array.isArray(v.items)) throw new Error(t('The vault data is not valid'));
   const deleted = {};
   for (const [id, at] of Object.entries(v.deleted ?? {})) if (Number.isFinite(at)) deleted[id] = at;
   return {
@@ -47,7 +47,7 @@ const touch = (vault, item, now) => {
 export const findItem = (vault, id) => vault.items.find((i) => i.id === id);
 function need(vault, id) {
   const item = findItem(vault, id);
-  if (!item) throw new Error('Mục này không còn trong kho');
+  if (!item) throw new Error(t('This entry is no longer in the vault'));
   return item;
 }
 
@@ -82,7 +82,7 @@ export function startRotation(vault, id, password, policy, now = Date.now()) {
 
 export function finishRotation(vault, id, now = Date.now()) {
   const item = need(vault, id);
-  if (!item.pending) throw new Error('Không có mật khẩu mới nào đang chờ');
+  if (!item.pending) throw new Error(t('There is no new password waiting'));
   if (item.pending.password !== item.password) archive(item, item.password, now);
   item.password = item.pending.password;
   item.pending = null;
@@ -104,38 +104,41 @@ export function deleteItem(vault, id, now = Date.now()) {
   vault.backup.changes++;
 }
 
-export function dueInfo(item, now = Date.now()) {
-  if (!item.rotationDays) return { state: 'none', days: null, used: 0 };
-  const midnight = (t) => { const d = new Date(t); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
-  const elapsed = Math.round((midnight(now) - midnight(item.changedAt)) / DAY);
-  const days = item.rotationDays - elapsed;
-  const soon = Math.min(SOON_DAYS, Math.floor(item.rotationDays / 2));
-  return {
-    state: days <= 0 ? 'overdue' : days <= soon ? 'soon' : 'ok', days,
-    used: Math.min(1, Math.max(0, elapsed / item.rotationDays)),
-  };
-}
-
 export const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 
-export function listItems(vault, query = '', now = Date.now()) {
+const has = (text, words) => { const f = fold(text); return words.every((w) => f.includes(w)); };
+
+// Khớp tên app xếp trước khớp tên đăng nhập; mục đang đổi dở lên đầu; còn lại theo tên.
+export function listItems(vault, query = '') {
   const words = fold(query).split(/\s+/).filter(Boolean);
-  const rank = (i) => (i.pending ? 0 : { overdue: 1, soon: 2 }[dueInfo(i, now).state] ?? 3);
   return vault.items
-    .filter((i) => { const text = fold(i.name + ' ' + i.username + ' ' + i.notes); return words.every((w) => text.includes(w)); })
-    .sort((a, b) => rank(a) - rank(b)
-      || (rank(a) < 3 && rank(a) > 0 ? dueInfo(a, now).days - dueInfo(b, now).days : 0)
-      || a.name.localeCompare(b.name, 'vi'));
+    .filter((i) => has(i.name + ' ' + i.username + ' ' + i.notes, words))
+    .sort((a, b) => has(b.name, words) - has(a.name, words) || Boolean(b.pending) - Boolean(a.pending)
+      || a.name.localeCompare(b.name, 'vi') || a.username.localeCompare(b.username, 'vi'));
 }
+
+// Gom các tài khoản cùng tên app, không phân biệt hoa thường và dấu.
+const appKey = (name) => fold(name).trim().replace(/\s+/g, ' ');
+export function groupItems(items) {
+  const groups = new Map();
+  for (const i of items) {
+    const key = appKey(i.name);
+    if (groups.has(key)) groups.get(key).push(i); else groups.set(key, [i]);
+  }
+  return [...groups.values()];
+}
+
+export const sameAccount = (vault, id, name, username) => vault.items.some((i) => i.id !== id
+  && appKey(i.name) === appKey(name) && i.username.trim().toLowerCase() === username.trim().toLowerCase());
 
 export function reuseWarnings(vault, id, password) {
   if (!password) return [];
   const out = [];
   const own = id && findItem(vault, id);
-  if (own?.password === password) out.push('Giống mật khẩu đang dùng của app này.');
-  else if (own?.history.some((h) => h.password === password && !h.unused)) out.push('Đã từng dùng cho app này.');
-  const others = vault.items.filter((i) => i.id !== id && i.password === password).map((i) => i.name);
-  if (others.length) out.push('Đang dùng ở: ' + others.join(', ') + '.');
+  if (own?.password === password) out.push(t('Same as the current password for this app.'));
+  else if (own?.history.some((h) => h.password === password && !h.unused)) out.push(t('Used before for this app.'));
+  const others = vault.items.filter((i) => i.id !== id && i.password === password).map((i) => (i.username ? i.name + ' (' + i.username + ')' : i.name));
+  if (others.length) out.push(t('Also used for: {names}.', { names: others.join(', ') }));
   return out;
 }
 

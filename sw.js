@@ -1,14 +1,15 @@
 // Cho app chạy khi mất mạng. VERSION do "npm run stamp" tự ghi, đừng sửa tay.
-const VERSION = '0454e1eaf3de';
+const VERSION = 'ceb5affb2d1e';
 const PREFIX = 'pass-app-';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
-  'js/app.js', 'js/ui.js', 'js/session.js', 'js/crypto.js', 'js/store.js', 'js/biometric.js', 'js/generator.js', 'js/model.js',
+  'js/app.js', 'js/i18n.js', 'js/guide.js', 'js/ui.js', 'js/session.js', 'js/crypto.js', 'js/store.js', 'js/biometric.js', 'js/drive.js', 'js/config.js', 'js/generator.js', 'js/model.js',
   'js/vendor/argon2.umd.min.js',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 
 self.addEventListener('install', (e) => {
+  self.skipWaiting(); // dùng bản mới ngay, không chờ đóng hết tab
   e.waitUntil(caches.open(PREFIX + VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))));
 });
 

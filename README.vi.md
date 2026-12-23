@@ -4,6 +4,16 @@
 
 Kho mật khẩu cá nhân chạy trên trình duyệt, cài được lên màn hình chính điện thoại và dùng được khi mất mạng. Mật khẩu được mã hóa và chỉ nằm trên máy của bạn.
 
+Giao diện mặc định là tiếng Anh. Đổi sang tiếng Việt ở màn hình mở khóa hoặc trong **Settings → Language**. Tên nút dưới đây theo giao diện tiếng Việt.
+
+Khi thêm mật khẩu chỉ cần tên app, tên đăng nhập và mật khẩu. Nhiều tài khoản của cùng một app được gom dưới tên app. Ô tìm kiếm ưu tiên khớp tên app, rồi tới tên đăng nhập.
+
+Bấm **?** ở danh sách, hoặc **Hướng dẫn sử dụng** ở màn hình mở khóa, để xem hướng dẫn từng bước.
+
+Mục **Quy định mật khẩu** dùng để chỉnh cách app gợi ý mật khẩu.
+
+Trên iPad và máy tính, danh sách nằm bên trái và nội dung mở bên phải. Điện thoại hiện từng màn hình một.
+
 ## Chạy thử trên máy tính
 
 ```bash
@@ -17,7 +27,19 @@ Mở http://localhost:8080. Dữ liệu ở địa chỉ này tách biệt với
 1. Máy cũ: **Cài đặt → Xuất file sao lưu**, cất file vào iCloud Drive hoặc Google Drive.
 2. Máy mới: mở app, chọn **Tôi có file sao lưu từ máy cũ**, chọn file và nhập mật khẩu chính.
 
-Hai máy chưa tự đồng bộ. Nếu sửa ở cả hai nơi, dùng **Cài đặt → Nhập file sao lưu** để gộp.
+Sau đó, để các máy khớp nhau, dùng **Đồng bộ** (bên dưới) hoặc gộp tay bằng **Cài đặt → Nhập file sao lưu**.
+
+## Đồng bộ qua Google Drive
+
+Các nút này chỉ hiện khi đã điền Client ID của Google trong `js/config.js`. Xem [hướng dẫn cài đặt](docs/google-drive.vi.md).
+
+- **Đồng bộ**: gộp bản mới nhất của các máy khác vào kho này, rồi tải kho đã gộp và mã hóa lên thư mục `Pass backup`. Mỗi máy giữ 3 bản mới nhất, bản cũ hơn vào thùng rác của Drive.
+  - Máy thứ hai phải bắt đầu bằng **Khôi phục từ Google Drive** để hai máy dùng chung một kho và mật khẩu chính. Kho tạo riêng thì không đồng bộ được.
+  - Bấm Đồng bộ trên từng máy. Mục nào sửa sau thì được giữ, mật khẩu còn lại vào lịch sử. Đồng hồ các máy cần đúng giờ.
+  - Đổi mật khẩu chính thì các máy khác ngừng đồng bộ. Hãy đồng bộ chúng trước. Đổi xong, đồng bộ máy này, rồi trên từng máy khác dùng **Quên mật khẩu chính?** để xóa dữ liệu cũ và khôi phục từ Google Drive.
+- **Khôi phục từ Google Drive**: hiện trên máy mới, khi chưa tạo kho.
+
+App chỉ thấy các file do chính nó tạo. Mã truy cập Google chỉ nằm trong bộ nhớ, không được lưu lại. App không tự sao lưu ngầm.
 
 ## Mở khóa bằng Face ID / vân tay
 
@@ -49,7 +71,8 @@ npm test
 - `js/store.js`: ghi bản mã hóa vào IndexedDB.
 - `js/session.js`: phiên đang mở khóa, ghi tuần tự, gộp khi hai tab cùng sửa.
 - `js/biometric.js`: Face ID/vân tay qua passkey (WebAuthn PRF), bọc khóa của kho.
-- `js/model.js`: quy tắc đổi mật khẩu, lịch sử, nhắc hạn, gộp kho.
+- `js/drive.js`: đăng nhập, tải lên, dọn bản cũ và tải về từ Google Drive. `js/config.js` chứa Client ID.
+- `js/model.js`: quy tắc đổi mật khẩu, lịch sử, gộp kho.
 - `js/generator.js`: gợi ý mật khẩu.
-- `js/app.js`, `js/ui.js`: màn hình.
+- `js/app.js`, `js/ui.js`: màn hình. `js/i18n.js`: bản tiếng Việt, tra theo câu tiếng Anh. `js/guide.js`: hướng dẫn trong app, hai ngôn ngữ.
 - `js/vendor/argon2.umd.min.js`: thư viện hash-wasm 4.13.0 (giấy phép MIT).

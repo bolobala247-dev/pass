@@ -1,4 +1,5 @@
 // Lưu bản đã mã hóa vào IndexedDB. Mỗi lần ghi có mã phiên bản (rev) để hai tab không đè nhau.
+import { t } from './i18n.js';
 let dbPromise;
 
 function db() {
@@ -21,7 +22,7 @@ async function run(mode, work) {
   work(tx.objectStore('kv'), (value) => { result = value; });
   await new Promise((resolve, reject) => {
     tx.oncomplete = resolve;
-    tx.onerror = tx.onabort = () => reject(tx.error ?? new Error('Không ghi được dữ liệu'));
+    tx.onerror = tx.onabort = () => reject(tx.error ?? new Error(t('Could not save data')));
   });
   return result;
 }
@@ -49,4 +50,8 @@ export const save = (envelope, expectedRev) => run('readwrite', (s, done) => {
   };
 });
 
-export const erase = () => run('readwrite', (s) => { s.delete('vault'); s.delete('quick'); });
+// Trạng thái Google Drive của máy này: mã máy, lần đăng nhập đang chờ, lần sao lưu vừa xong.
+export const loadDrive = async () => (await get('drive')) ?? {};
+export const saveDrive = (drive) => run('readwrite', (s) => { s.put(drive, 'drive'); });
+
+export const erase = () => run('readwrite', (s) => { s.delete('vault'); s.delete('quick'); s.delete('drive'); });

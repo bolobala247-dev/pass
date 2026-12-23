@@ -1,10 +1,11 @@
 // Mở khóa bằng Face ID/vân tay. Dùng passkey có phần mở rộng PRF: sau khi quét đúng,
 // máy trả về một mã bí mật cố định, app dùng mã đó để mở bọc khóa của kho.
+import { t } from './i18n.js';
 import * as store from './store.js';
 import { wrapRaw, unwrapRaw } from './crypto.js';
 
 const random = (n) => crypto.getRandomValues(new Uint8Array(n));
-const UNSUPPORTED = 'Máy hoặc trình duyệt này chưa hỗ trợ. iPhone cần iOS 18 trở lên.';
+const unsupported = () => t('This device or browser is not supported. iPhones need iOS 18 or later.');
 
 export async function available() {
   try {
@@ -20,9 +21,9 @@ async function scan(call) {
   try {
     return await call();
   } catch (e) {
-    if (e.name === 'NotAllowedError' || e.name === 'AbortError') throw new Error('Chưa quét được hoặc bạn đã hủy.');
-    if (e.name === 'NotSupportedError') throw new Error(UNSUPPORTED);
-    throw new Error('Không dùng được Face ID/vân tay: ' + e.message);
+    if (e.name === 'NotAllowedError' || e.name === 'AbortError') throw new Error(t('The scan failed or was cancelled.'));
+    if (e.name === 'NotSupportedError') throw new Error(unsupported());
+    throw new Error(t('Face ID / fingerprint failed: {error}', { error: e.message }));
   }
 }
 
@@ -38,7 +39,7 @@ async function readSecret({ credentialId, salt }) {
     extensions: { prf: { eval: { first: salt } } },
   } }));
   const secret = secretOf(cred);
-  if (!secret) throw new Error(UNSUPPORTED);
+  if (!secret) throw new Error(unsupported());
   return secret;
 }
 
@@ -62,7 +63,7 @@ export function enroller({ raw, kdf }, stillOpen) {
       const salt = random(32);
       const cred = await scan(() => navigator.credentials.create({ publicKey: {
         challenge: random(32), rp: { name: 'Pass' },
-        user: { id: random(16), name: 'Kho mật khẩu Pass', displayName: 'Kho mật khẩu Pass' },
+        user: { id: random(16), name: 'Pass', displayName: 'Pass' },
         pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
         authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'required', userVerification: 'required' },
         extensions: { prf: { eval: { first: salt } } },
@@ -71,12 +72,12 @@ export function enroller({ raw, kdf }, stillOpen) {
       secret = secretOf(cred);
       if (!secret && !cred.getClientExtensionResults().prf?.enabled) {
         forget(next.credentialId);
-        throw new Error(UNSUPPORTED);
+        throw new Error(unsupported());
       }
       made = next;
       if (!secret) return false;
     }
-    if (!stillOpen()) throw new Error('App đã khóa, hãy bật lại từ đầu.');
+    if (!stillOpen()) throw new Error(t('The app was locked. Start again.'));
     await store.saveQuick({ ...made, kdfSalt: kdf.salt, wrapped: await wrapRaw(secret, raw, kdf) });
     raw.fill(0);
     return true;
