@@ -34,6 +34,14 @@ test('từ chối sai mật khẩu, dữ liệu bị sửa và tham số bất t
   await assert.rejects(C.openWithPassword('dung', { hello: 1 }), C.BadFileError);
 });
 
+test('khóa bọc bằng Face ID/vân tay chỉ mở được với đúng mã và đúng kho', async () => {
+  const kdf = C.newKdf(), raw = crypto.getRandomValues(new Uint8Array(32)), secret = crypto.getRandomValues(new Uint8Array(32));
+  const w = await C.wrapRaw(secret, raw, kdf);
+  assert.deepEqual(await C.unwrapRaw(secret, w, kdf), raw);
+  await assert.rejects(C.unwrapRaw(new Uint8Array(32), w, kdf), C.WrongPasswordError);
+  await assert.rejects(C.unwrapRaw(secret, w, C.newKdf()), C.WrongPasswordError);
+});
+
 test('mật khẩu gợi ý luôn đúng quy định', () => {
   for (let n = 0; n < 500; n++) {
     const s = G.generate({ length: 12, symbolSet: '@#' });

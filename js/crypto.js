@@ -46,8 +46,10 @@ function checkEnvelope(env) {
 const aad = (kdf) => enc.encode(JSON.stringify(
   [FORMAT, VERSION, kdf.name, kdf.memoryKiB, kdf.iterations, kdf.parallelism, kdf.salt]));
 
-export async function deriveKey(password, kdf) {
-  const raw = await globalThis.hashwasm.argon2id({
+export const importKey = (raw) => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+
+export function deriveRaw(password, kdf) {
+  return globalThis.hashwasm.argon2id({
     // NFKC: cùng một chữ tiếng Việt có thể được các bàn phím mã hóa khác nhau.
     password: enc.encode(password.normalize('NFKC')),
     salt: fromB64(kdf.salt),
@@ -57,9 +59,37 @@ export async function deriveKey(password, kdf) {
     hashLength: 32,
     outputType: 'binary',
   });
-  const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+
+export async function deriveKey(password, kdf) {
+  const raw = await deriveRaw(password, kdf);
+  const key = await importKey(raw);
   raw.fill(0);
   return key;
+}
+
+// Bọc khóa của kho bằng mã bí mật mà máy chỉ đưa ra sau khi quét Face ID/vân tay.
+async function wrapperKey(secret) {
+  const base = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: enc.encode('pass-biometric-v1') },
+    base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+
+export async function wrapRaw(secret, raw, kdf) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = new Uint8Array(await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv, additionalData: aad(kdf) }, await wrapperKey(secret), raw));
+  return { iv, data };
+}
+
+export async function unwrapRaw(secret, wrapped, kdf) {
+  try {
+    return new Uint8Array(await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: wrapped.iv, additionalData: aad(kdf) }, await wrapperKey(secret), wrapped.data));
+  } catch {
+    throw new WrongPasswordError('Không mở được bằng Face ID/vân tay. Hãy dùng mật khẩu chính.');
+  }
 }
 
 export async function seal(key, kdf, vault) {

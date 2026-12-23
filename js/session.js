@@ -1,7 +1,8 @@
 // Phiên đang mở khóa: giữ khóa trong bộ nhớ và ghi kho lần lượt từng thay đổi.
-import { newKdf, deriveKey, seal, openWithKey, openWithPassword } from './crypto.js';
+import { newKdf, deriveKey, deriveRaw, importKey, seal, openWithKey, openWithPassword } from './crypto.js';
 import { emptyVault, normalizeVault, mergeVaults } from './model.js';
 import * as store from './store.js';
+import * as biometric from './biometric.js';
 
 export class VaultGoneError extends Error {}
 
@@ -30,6 +31,24 @@ export class Session {
     if (!saved) throw new VaultGoneError('Không còn dữ liệu trên máy này. Hãy tải lại app.');
     const { key, kdf, vault } = await openWithPassword(password, saved.envelope);
     return new Session(key, kdf, normalizeVault(vault), saved.envelope, saved.rev);
+  }
+
+  static async unlockQuick(quick) {
+    const saved = await store.load();
+    if (!saved) throw new VaultGoneError('Không còn dữ liệu trên máy này. Hãy tải lại app.');
+    const { kdf } = saved.envelope;
+    const raw = await biometric.unlockRaw(quick, kdf);
+    const key = await importKey(raw);
+    raw.fill(0);
+    return new Session(key, kdf, normalizeVault(await openWithKey(key, saved.envelope)), saved.envelope, saved.rev);
+  }
+
+  // Kiểm tra lại mật khẩu chính rồi trả khóa để bọc bằng Face ID/vân tay.
+  async rawKey(password) {
+    const kdf = this.#kdf;
+    const raw = await deriveRaw(password, kdf);
+    await openWithKey(await importKey(raw), this.envelope);
+    return { raw, kdf };
   }
 
   static async restore(password, envelope) {
@@ -72,6 +91,7 @@ export class Session {
     await openWithPassword(current, this.envelope);
     const kdf = newKdf();
     await this.update((v) => { v.backup.changes++; }, { key: await deriveKey(next, kdf), kdf });
+    await biometric.disable();
   }
 
   async importBackup(password, envelope) {

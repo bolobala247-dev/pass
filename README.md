@@ -17,6 +17,10 @@ Mở http://localhost:8080. Dữ liệu ở địa chỉ này tách biệt với
 
 Hai máy chưa tự đồng bộ. Nếu sửa ở cả hai nơi, dùng **Cài đặt → Nhập file sao lưu** để gộp.
 
+## Mở khóa bằng Face ID / vân tay
+
+Bật trong **Cài đặt → Face ID / vân tay**. iPhone cần iOS 18 trở lên. Chức năng này chỉ có tác dụng trên máy đã bật, không nằm trong file sao lưu, và phải bật lại sau khi đổi mật khẩu chính. Ai biết mật mã mở máy cũng có thể mở được kho.
+
 ## Điều cần nhớ
 
 - Quên mật khẩu chính thì không lấy lại được dữ liệu.
@@ -42,6 +46,7 @@ npm test
 - `js/crypto.js`: Argon2id (64 MiB, 3 vòng) tạo khóa, AES-256-GCM mã hóa.
 - `js/store.js`: ghi bản mã hóa vào IndexedDB.
 - `js/session.js`: phiên đang mở khóa, ghi tuần tự, gộp khi hai tab cùng sửa.
+- `js/biometric.js`: Face ID/vân tay qua passkey (WebAuthn PRF), bọc khóa của kho.
 - `js/model.js`: quy tắc đổi mật khẩu, lịch sử, nhắc hạn, gộp kho.
 - `js/generator.js`: gợi ý mật khẩu.
 - `js/app.js`, `js/ui.js`: màn hình.

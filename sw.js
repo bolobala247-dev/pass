@@ -1,9 +1,9 @@
 // Cho app chạy khi mất mạng. VERSION do "npm run stamp" tự ghi, đừng sửa tay.
-const VERSION = '7581df1f3014';
+const VERSION = '0454e1eaf3de';
 const PREFIX = 'pass-app-';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
-  'js/app.js', 'js/ui.js', 'js/session.js', 'js/crypto.js', 'js/store.js', 'js/generator.js', 'js/model.js',
+  'js/app.js', 'js/ui.js', 'js/session.js', 'js/crypto.js', 'js/store.js', 'js/biometric.js', 'js/generator.js', 'js/model.js',
   'js/vendor/argon2.umd.min.js',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
 ];

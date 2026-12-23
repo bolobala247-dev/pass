@@ -1,5 +1,6 @@
 import { Session, VaultGoneError } from './session.js';
 import * as store from './store.js';
+import * as biometric from './biometric.js';
 import { generate, normalizePolicy, DEFAULT_POLICY } from './generator.js';
 import * as M from './model.js';
 import { h, toast, button, field, textInput, passwordInput, showToggle, secret, hiddenSecret, copy, ask, policyEditor } from './ui.js';
@@ -91,9 +92,9 @@ function opened(s) {
 }
 
 // ---------- Trước khi mở khóa ----------
-function secureForm(inputs, label, submit) {
+function secureForm(inputs, label, submit, cls = 'primary') {
   const error = h('p', { class: 'error', role: 'alert' });
-  const btn = h('button', { class: 'primary' }, label);
+  const btn = h('button', { class: cls }, label);
   return h('form', { class: 'stack', onsubmit: async (e) => {
     e.preventDefault();
     if (btn.disabled) return;
@@ -151,15 +152,16 @@ function restoreScreen() {
     button('Quay lại', start, 'plain')));
 }
 
-function unlockScreen() {
+function unlockScreen(quick) {
   const pw = passwordInput({ required: true, autocomplete: 'current-password' });
   show(h('div', { class: 'stack center' },
     h('h1', {}, 'Mở khóa Pass'),
+    quick && button('Mở khóa bằng Face ID / vân tay', async () => opened(await Session.unlockQuick(quick)), 'primary'),
     secureForm([field('Mật khẩu chính', pw), showToggle(pw)], 'Mở khóa', async () => {
       try { opened(await Session.unlock(pw.value)); } catch (e) { pw.select(); throw e; }
-    }),
+    }, quick ? '' : 'primary'),
     button('Quên mật khẩu chính?', forgotScreen, 'plain')));
-  pw.focus();
+  if (!quick) pw.focus();
 }
 
 function forgotScreen() {
@@ -178,8 +180,9 @@ function forgotScreen() {
 async function start() {
   try {
     const saved = await store.load();
+    const quick = saved && await biometric.current(saved.envelope);
     if (session) return;
-    if (saved) unlockScreen(); else setupScreen();
+    if (saved) unlockScreen(quick); else setupScreen();
   } catch (e) {
     show(h('div', { class: 'stack center' }, h('h1', {}, 'Không mở được bộ nhớ của trình duyệt'),
       h('p', {}, 'Hãy tắt chế độ duyệt ẩn danh rồi tải lại. Chi tiết: ' + e.message)));
@@ -406,6 +409,36 @@ async function backup() {
   render();
 }
 
+async function fillBiometric(box) {
+  const s = session;
+  const title = h('h2', {}, 'Face ID / vân tay');
+  const quick = await biometric.current(s.envelope);
+  if (quick) {
+    return box.replaceChildren(title, h('p', {}, 'Đang bật trên máy này. Bạn vẫn cần nhớ mật khẩu chính để khôi phục và đổi máy.'),
+      button('Tắt', async () => {
+        await biometric.disable();
+        await fillBiometric(box);
+        toast('Đã tắt. Nếu máy còn passkey tên Pass, bạn có thể xóa trong phần quản lý mật khẩu của máy.');
+      }));
+  }
+  if (!await biometric.available()) {
+    return box.replaceChildren(title, h('p', { class: 'muted' }, 'Chưa dùng được trên máy hoặc trình duyệt này. iPhone cần iOS 18 trở lên và đã bật Face ID hoặc Touch ID.'));
+  }
+  const pw = passwordInput({ required: true, autocomplete: 'current-password' });
+  box.replaceChildren(title,
+    h('p', {}, 'Mở kho bằng cách quét mặt hoặc vân tay thay vì gõ mật khẩu chính.'),
+    h('p', { class: 'muted' }, 'Lưu ý: ai biết mật mã mở máy cũng có thể mở được kho.'),
+    secureForm([field('Mật khẩu chính', pw)], 'Tiếp tục', async () => {
+      const enroll = biometric.enroller(await s.rawKey(pw.value), () => session === s);
+      const hint = h('p', {}, 'Bấm nút dưới rồi làm theo hướng dẫn của máy để lưu passkey.');
+      box.replaceChildren(title, hint, button('Quét Face ID / vân tay', async () => {
+        if (!await enroll()) { hint.textContent = 'Gần xong. Bấm nút và quét thêm một lần nữa.'; return; }
+        await fillBiometric(box);
+        toast('Đã bật Face ID / vân tay');
+      }, 'primary'));
+    }));
+}
+
 function settingsScreen() {
   const { vault } = session;
   const file = h('input', { type: 'file', required: true });
@@ -413,6 +446,8 @@ function settingsScreen() {
   const current = passwordInput({ required: true, autocomplete: 'current-password' });
   const master = newMasterFields();
   const persisted = h('p', { class: 'muted' });
+  const bio = h('section', { class: 'card stack' });
+  fillBiometric(bio).catch((e) => toast(e.message));
   navigator.storage?.persisted?.().then((ok) => {
     persisted.textContent = ok ? 'Trình duyệt đã cam kết không tự xóa dữ liệu của app.'
       : 'Trình duyệt có thể tự xóa dữ liệu khi máy đầy. Hãy cài app lên màn hình chính và sao lưu thường xuyên.';
@@ -430,13 +465,14 @@ function settingsScreen() {
         toast('Đã gộp ' + n + ' mục');
         render();
       })),
+    bio,
     h('section', { class: 'card' }, field('Tự khóa khi không dùng', h('select', { onchange: async (e) => {
       const min = Number(e.target.value);
       try { await update((v) => { v.settings.autoLockMin = min; }); toast('Đã lưu'); } catch (err) { toast(err.message); }
     } }, M.LOCK_OPTIONS.map((m) => h('option', { value: m, selected: m === vault.settings.autoLockMin }, m + ' phút'))))),
     h('details', { class: 'card' }, h('summary', {}, 'Đổi mật khẩu chính'),
       secureForm([field('Mật khẩu chính hiện tại', current), master.fields,
-        h('p', { class: 'muted' }, 'File sao lưu cũ vẫn mở bằng mật khẩu chính cũ. Đổi xong hãy sao lưu lại.')], 'Đổi mật khẩu chính', async () => {
+        h('p', { class: 'muted' }, 'File sao lưu cũ vẫn mở bằng mật khẩu chính cũ. Đổi xong hãy sao lưu lại và bật lại Face ID / vân tay nếu đang dùng.')], 'Đổi mật khẩu chính', async () => {
         await session.changeMaster(current.value, master.read());
         toast('Đã đổi mật khẩu chính');
         render();

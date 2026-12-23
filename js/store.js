@@ -26,10 +26,16 @@ async function run(mode, work) {
   return result;
 }
 
-export const load = () => run('readonly', (s, done) => {
-  const req = s.get('vault');
+const get = (key) => run('readonly', (s, done) => {
+  const req = s.get(key);
   req.onsuccess = () => done(req.result ?? null);
 });
+export const load = () => get('vault');
+
+// Dữ liệu mở khóa Face ID/vân tay: chỉ thuộc máy này, không nằm trong file sao lưu.
+export const loadQuick = () => get('quick');
+export const saveQuick = (quick) => run('readwrite', (s) => { s.put(quick, 'quick'); });
+export const eraseQuick = () => run('readwrite', (s) => { s.delete('quick'); });
 
 // Trả về {rev} nếu ghi được, {conflict} nếu nơi khác đã ghi trước.
 export const save = (envelope, expectedRev) => run('readwrite', (s, done) => {
@@ -43,4 +49,4 @@ export const save = (envelope, expectedRev) => run('readwrite', (s, done) => {
   };
 });
 
-export const erase = () => run('readwrite', (s) => { s.delete('vault'); });
+export const erase = () => run('readwrite', (s) => { s.delete('vault'); s.delete('quick'); });
