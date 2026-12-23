@@ -1,0 +1,4 @@
+node_modules/
+.DS_Store
+# Không bao giờ đưa file sao lưu lên GitHub, kể cả khi đã mã hóa
+pass-backup-*
