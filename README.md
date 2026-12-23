@@ -1,39 +1,41 @@
 # Pass
 
-**Tiếng Việt** | [English](README.en.md)
+**English** | [Tiếng Việt](README.vi.md)
 
-Kho mật khẩu cá nhân chạy trên trình duyệt, cài được lên màn hình chính điện thoại và dùng được khi mất mạng. Mật khẩu được mã hóa và chỉ nằm trên máy của bạn.
+A personal password vault that runs in the browser, can be installed on your phone's home screen, and works offline. Passwords are encrypted and stay on your device.
 
-## Chạy thử trên máy tính
+The app's interface is in Vietnamese. Button names below are given as they appear, with a translation.
+
+## Try it on your computer
 
 ```bash
 npm start
 ```
 
-Mở http://localhost:8080. Dữ liệu ở địa chỉ này tách biệt với dữ liệu trên điện thoại.
+Open http://localhost:8080. Data at this address is separate from the data on your phone.
 
-## Chuyển sang máy khác
+## Move to another device
 
-1. Máy cũ: **Cài đặt → Xuất file sao lưu**, cất file vào iCloud Drive hoặc Google Drive.
-2. Máy mới: mở app, chọn **Tôi có file sao lưu từ máy cũ**, chọn file và nhập mật khẩu chính.
+1. Old device: go to **Cài đặt → Xuất file sao lưu** (Settings → Export backup file) and store the file in iCloud Drive or Google Drive.
+2. New device: open the app, choose **Tôi có file sao lưu từ máy cũ** (I have a backup file from my old device), pick the file and enter your master password.
 
-Hai máy chưa tự đồng bộ. Nếu sửa ở cả hai nơi, dùng **Cài đặt → Nhập file sao lưu** để gộp.
+Devices do not sync automatically. If you made changes on both, use **Cài đặt → Nhập file sao lưu** (Settings → Import backup file) to merge them.
 
-## Mở khóa bằng Face ID / vân tay
+## Unlock with Face ID / fingerprint
 
-Bật trong **Cài đặt → Face ID / vân tay**. iPhone cần iOS 18 trở lên. Chức năng này chỉ có tác dụng trên máy đã bật, không nằm trong file sao lưu, và phải bật lại sau khi đổi mật khẩu chính. Ai biết mật mã mở máy cũng có thể mở được kho.
+Turn it on in **Cài đặt → Face ID / vân tay** (Settings → Face ID / fingerprint). iPhones need iOS 18 or later. It only works on the device where you turned it on, is not included in backup files, and must be turned on again after you change the master password. Anyone who knows your device passcode may also be able to open the vault.
 
-## Điều cần nhớ
+## Keep in mind
 
-- Quên mật khẩu chính thì không lấy lại được dữ liệu.
-- Xóa app hoặc xóa dữ liệu trình duyệt là mất kho trên máy đó. Hãy sao lưu thường xuyên.
-- Không đưa file `pass-backup-*` lên GitHub.
-- Mật khẩu đã sao chép nằm trong bộ nhớ tạm của máy, app không tự xóa.
-- App chưa được bên thứ ba kiểm định bảo mật.
+- If you forget the master password, your data cannot be recovered.
+- Deleting the app or clearing browser data erases the vault on that device. Back up regularly.
+- Never upload `pass-backup-*` files to GitHub.
+- Copied passwords stay on the device's clipboard. The app does not clear them.
+- The app has not had an independent security audit.
 
-## Khi sửa code
+## Changing the code
 
-Sau khi sửa file nào của app, chạy hai lệnh dưới. Lệnh đầu cập nhật phiên bản trong `sw.js`, nếu quên thì điện thoại đã cài sẽ không nhận bản mới.
+After changing any of the app's files, run the two commands below. The first updates the version in `sw.js`. If you skip it, phones with the app installed will not get the new version.
 
 ```bash
 npm run stamp
@@ -43,13 +45,13 @@ npm run stamp
 npm test
 ```
 
-## Kỹ thuật
+## Technical overview
 
-- `js/crypto.js`: Argon2id (64 MiB, 3 vòng) tạo khóa, AES-256-GCM mã hóa.
-- `js/store.js`: ghi bản mã hóa vào IndexedDB.
-- `js/session.js`: phiên đang mở khóa, ghi tuần tự, gộp khi hai tab cùng sửa.
-- `js/biometric.js`: Face ID/vân tay qua passkey (WebAuthn PRF), bọc khóa của kho.
-- `js/model.js`: quy tắc đổi mật khẩu, lịch sử, nhắc hạn, gộp kho.
-- `js/generator.js`: gợi ý mật khẩu.
-- `js/app.js`, `js/ui.js`: màn hình.
-- `js/vendor/argon2.umd.min.js`: thư viện hash-wasm 4.13.0 (giấy phép MIT).
+- `js/crypto.js`: Argon2id (64 MiB, 3 iterations) derives the key, AES-256-GCM encrypts the data.
+- `js/store.js`: writes the encrypted vault to IndexedDB.
+- `js/session.js`: the unlocked session, sequential writes, merging when two tabs make changes.
+- `js/biometric.js`: Face ID/fingerprint through a passkey (WebAuthn PRF) that wraps the vault key.
+- `js/model.js`: rules for password changes, history, due reminders and vault merging.
+- `js/generator.js`: password suggestions.
+- `js/app.js`, `js/ui.js`: screens.
+- `js/vendor/argon2.umd.min.js`: the hash-wasm 4.13.0 library (MIT license).
