@@ -5,7 +5,16 @@ import * as store from './store.js';
 import { wrapRaw, unwrapRaw } from './crypto.js';
 
 const random = (n) => crypto.getRandomValues(new Uint8Array(n));
-const unsupported = () => t('This device or browser is not supported. iPhones need iOS 18 or later.');
+
+// Điều kiện của từng loại máy, để báo đúng việc cần làm.
+export function deviceHint() {
+  const ua = navigator.userAgent;
+  if (/Android/.test(ua)) return t('On Android, use the latest Chrome and save the passkey in Google Password Manager.');
+  if (/Windows/.test(ua)) return t('On Windows, set up Windows Hello, then install the latest Windows 11 updates and the latest Chrome or Edge.');
+  if (/iPhone|iPad|Macintosh/.test(ua)) return t('iPhone and iPad need iOS 18 or later. Macs need macOS 15 or later. Turn on Face ID or Touch ID.');
+  return t('Try the latest version of Chrome.');
+}
+const unsupported = () => new Error(t('This passkey cannot unlock Pass.') + ' ' + deviceHint());
 
 export async function available() {
   try {
@@ -22,7 +31,7 @@ async function scan(call) {
     return await call();
   } catch (e) {
     if (e.name === 'NotAllowedError' || e.name === 'AbortError') throw new Error(t('The scan failed or was cancelled.'));
-    if (e.name === 'NotSupportedError') throw new Error(unsupported());
+    if (e.name === 'NotSupportedError') throw unsupported();
     throw new Error(t('Face ID / fingerprint failed: {error}', { error: e.message }));
   }
 }
@@ -38,9 +47,7 @@ async function readSecret({ credentialId, salt }) {
     allowCredentials: [{ type: 'public-key', id: credentialId, transports: ['internal'] }],
     extensions: { prf: { eval: { first: salt } } },
   } }));
-  const secret = secretOf(cred);
-  if (!secret) throw new Error(unsupported());
-  return secret;
+  return secretOf(cred);
 }
 
 // Nhờ máy xóa passkey không còn dùng, nếu trình duyệt hỗ trợ.
@@ -59,6 +66,11 @@ export function enroller({ raw, kdf }, stillOpen) {
     let secret;
     if (made) {
       secret = await readSecret(made);
+      if (!secret) {
+        forget(made.credentialId);
+        made = null; // bấm lại sẽ tạo passkey mới, có thể chọn nơi lưu khác
+        throw unsupported();
+      }
     } else {
       const salt = random(32);
       const cred = await scan(() => navigator.credentials.create({ publicKey: {
@@ -70,11 +82,8 @@ export function enroller({ raw, kdf }, stillOpen) {
       } }));
       const next = { credentialId: new Uint8Array(cred.rawId), salt };
       secret = secretOf(cred);
-      if (!secret && !cred.getClientExtensionResults().prf?.enabled) {
-        forget(next.credentialId);
-        throw new Error(unsupported());
-      }
       made = next;
+      // Samsung Pass và một số bản Windows không báo gì lúc tạo, chỉ trả mã khi quét lần hai.
       if (!secret) return false;
     }
     if (!stillOpen()) throw new Error(t('The app was locked. Start again.'));
@@ -90,7 +99,11 @@ export async function current(envelope) {
   return quick && quick.kdfSalt === envelope.kdf.salt ? quick : null;
 }
 
-export const unlockRaw = async (quick, kdf) => unwrapRaw(await readSecret(quick), quick.wrapped, kdf);
+export async function unlockRaw(quick, kdf) {
+  const secret = await readSecret(quick);
+  if (!secret) throw unsupported();
+  return unwrapRaw(secret, quick.wrapped, kdf);
+}
 
 export async function disable() {
   const quick = await store.loadQuick();

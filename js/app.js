@@ -84,6 +84,38 @@ function keepDraft() {
 
 let updated = false; // đã có bản app mới, tải lại khi không làm mất gì
 
+// Số phiên bản của bản đang chạy, hỏi ngay lúc mở app vì sw.js có thể đổi sau đó.
+const version = new Promise((resolve) => {
+  const sw = navigator.serviceWorker?.controller;
+  if (!sw) return resolve('');
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = (e) => resolve(e.data);
+  sw.postMessage('version', [port2]);
+});
+
+async function checkUpdate() {
+  const reg = await navigator.serviceWorker?.getRegistration();
+  if (!reg) throw new Error(t('Updates cannot be checked in this browser. Reload the app.'));
+  if (!updated) {
+    try { await reg.update(); } catch { throw new Error(t('Could not check for updates. Check your connection and try again.')); }
+    const next = reg.installing ?? reg.waiting;
+    if (!next && !updated) return toast(t('You have the latest version.'));
+    if (next) {
+      toast(t('Downloading the new version…'));
+      await new Promise((resolve, reject) => {
+        const look = () => {
+          if (next.state === 'activated') resolve();
+          if (next.state === 'redundant') reject(new Error(t('The new version could not be downloaded. Try again.')));
+        };
+        next.addEventListener('statechange', look);
+        look();
+      });
+    }
+    updated = true;
+  }
+  if (session) lock(); // khóa sẽ lưu nội dung đang gõ rồi tải lại sang bản mới
+}
+
 function lock() {
   const saved = keepDraft();
   form = null;
@@ -579,7 +611,7 @@ async function fillBiometric(box) {
       }));
   }
   if (!await biometric.available()) {
-    return box.replaceChildren(title, h('p', { class: 'muted' }, t('Not available on this device or browser. iPhones need iOS 18 or later with Face ID or Touch ID turned on.')));
+    return box.replaceChildren(title, h('p', { class: 'muted' }, t('Not available on this device or browser.') + ' ' + biometric.deviceHint()));
   }
   const pw = passwordInput({ required: true, autocomplete: 'current-password' });
   box.replaceChildren(title,
@@ -603,6 +635,8 @@ function settingsScreen() {
   const current = passwordInput({ required: true, autocomplete: 'current-password' });
   const master = newMasterFields();
   const persisted = h('p', { class: 'muted' });
+  const build = h('p', { class: 'mono' });
+  version.then((v) => { build.textContent = v || '–'; });
   const bio = h('section', { class: 'section stack' });
   fillBiometric(bio).catch((e) => toast(e.message));
   navigator.storage?.persisted?.().then((ok) => {
@@ -637,7 +671,10 @@ function settingsScreen() {
         await session.changeMaster(current.value, master.read());
         toast(t('Master password changed'));
         render();
-      })));
+      })),
+    h('section', { class: 'section stack' }, h('h2', {}, t('App version')), build,
+      h('p', { class: 'muted' }, t('Pass updates itself when you open it. After an update you unlock again, and your data stays.')),
+      button(t('Check for updates'), checkUpdate)));
 }
 
 // ---------- Khởi động ----------

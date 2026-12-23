@@ -10,6 +10,8 @@ Adding a password only asks for the app name, username and password. Several acc
 
 Tap **?** in the list, or **How to use Pass** on the unlock screen, for a step-by-step guide.
 
+The app updates itself when opened. To check by hand, use **Settings → Check for updates**.
+
 **Password rules** controls how suggested passwords are generated.
 
 On tablets and computers the list stays on the left and details open on the right. Phones show one screen at a time.
@@ -52,6 +54,8 @@ Turn it on in **Settings → Face ID / fingerprint**. iPhones need iOS 18 or lat
 - Never upload `pass-backup-*` files to GitHub.
 - Copied passwords stay on the device's clipboard. The app does not clear them.
 - The app has not had an independent security audit.
+
+See also the [privacy policy](https://bolobala247-dev.github.io/pass/privacy.html).
 
 ## Changing the code
 

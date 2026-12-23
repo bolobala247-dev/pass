@@ -10,6 +10,8 @@ Khi thêm mật khẩu chỉ cần tên app, tên đăng nhập và mật khẩu
 
 Bấm **?** ở danh sách, hoặc **Hướng dẫn sử dụng** ở màn hình mở khóa, để xem hướng dẫn từng bước.
 
+App tự cập nhật khi được mở. Muốn kiểm tra bằng tay, dùng **Cài đặt → Kiểm tra bản mới**.
+
 Mục **Quy định mật khẩu** dùng để chỉnh cách app gợi ý mật khẩu.
 
 Trên iPad và máy tính, danh sách nằm bên trái và nội dung mở bên phải. Điện thoại hiện từng màn hình một.
@@ -52,6 +54,8 @@ Bật trong **Cài đặt → Face ID / vân tay**. iPhone cần iOS 18 trở l�
 - Không đưa file `pass-backup-*` lên GitHub.
 - Mật khẩu đã sao chép nằm trong bộ nhớ tạm của máy, app không tự xóa.
 - App chưa được bên thứ ba kiểm định bảo mật.
+
+Xem thêm [chính sách quyền riêng tư](https://bolobala247-dev.github.io/pass/privacy.html).
 
 ## Khi sửa code
 

@@ -1,5 +1,5 @@
 // Cho app chạy khi mất mạng. VERSION do "npm run stamp" tự ghi, đừng sửa tay.
-const VERSION = 'ceb5affb2d1e';
+const VERSION = '34170361b2a4';
 const PREFIX = 'pass-app-';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
@@ -17,6 +17,8 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(
     keys.filter((k) => k.startsWith(PREFIX) && k !== PREFIX + VERSION).map((k) => caches.delete(k)))));
 });
+
+self.addEventListener('message', (e) => { if (e.data === 'version') e.ports[0]?.postMessage(VERSION); });
 
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || !e.request.url.startsWith(self.registration.scope)) return;

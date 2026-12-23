@@ -22,6 +22,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 syste
 h1 { font-size: 1.4rem; font-weight: 600; line-height: 1.25; margin: 0; overflow-wrap: anywhere; }
 h2 { font-size: 1rem; font-weight: 600; margin: 0; }
 p { margin: 0; }
+a { color: inherit; }
 .muted { color: var(--muted); font-size: .92rem; }
 .empty { padding: 1rem 0; }
 .bar { display: flex; align-items: center; gap: .25rem; min-height: 44px; }
